@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SULED / IOTBT99E Smart LED Panel</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0ea5e9;
+      --accent-hover: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+      line-height: 1.45;
+    }
+
+    .container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    .led-preview-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .preview-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .status-badge { display: inline-flex; align-items: center; gap: 8px; color: var(--warn); }
+    .status-badge.connected { color: var(--ok); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .status-badge.connected .dot { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .led-strip {
+      height: 16px;
+      border-radius: 999px;
+      background: #00a8ff;
+      box-shadow: 0 0 22px #00a8ff;
+      transition: background 0.12s, box-shadow 0.12s, opacity 0.12s;
+    }
+
+    .header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+      display: grid; place-items: center; font-size: 19px; font-weight: bold;
+    }
+    .brand h1 { font-size: 17px; font-weight: 700; }
+    .brand p { font-size: 11px; color: var(--muted); }
+
+    button {
+      cursor: pointer; border: none; border-radius: 10px;
+      font-weight: 600; font-size: 14px; transition: 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; padding: 11px 16px; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { background: var(--danger); color: #fff; padding: 11px 16px; }
+    .btn-secondary {
+      background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); padding: 11px 14px;
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 5px; border-radius: 14px;
+    }
+    .tab-btn { background: transparent; color: var(--muted); padding: 9px 4px; border-radius: 10px; font-size: 12px; }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+
+    .tab-panel { display: none; flex-direction: column; gap: 12px; }
+    .tab-panel.active { display: flex; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card h2 { font-size: 14px; font-weight: 700; }
+    .hint { font-size: 12px; color: var(--muted); }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+    input[type="text"], input[type="number"], select {
+      background: #0f172a; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 13px; width: 100%;
+    }
+    input[type="color"] { width: 58px; height: 42px; border: none; border-radius: 10px; background: transparent; cursor: pointer; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 24px; }
+
+    .preset-color { height: 38px; border-radius: 8px; border: 2px solid transparent; }
+    .preset-color:active { border-color: #fff; transform: scale(0.96); }
+
+    .custom-btn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .custom-item {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .custom-item-info { cursor: pointer; flex: 1; }
+    .custom-item-info strong { display: block; font-size: 12px; }
+    .custom-item-info span { font-size: 10px; color: var(--muted); font-family: monospace; }
+    .del-btn { background: transparent; color: var(--muted); font-size: 15px; padding: 4px; }
+
+    .console {
+      background: #020617; border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; height: 150px;
+      overflow-y: auto; font-family: 'Consolas', monospace;
+      font-size: 11px; color: #cbd5e1;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .log-ok { color: #4ade80; }
+    .log-err { color: #f87171; }
+    .log-info { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="led-preview-bar">
+      <div class="preview-meta">
+        <span id="statusBadge" class="status-badge">
+          <span class="dot"></span>
+          <span id="statusText">DEMO / ÖNİZLEME</span>
+        </span>
+        <span id="previewMetaText">#00A8FF • %100</span>
+      </div>
+      <div id="ledStrip" class="led-strip"></div>
+    </div>
+
+    <div class="header">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <h1>SULED / IOTBT99E</h1>
+          <p>Web Bluetooth • Mobil & Masaüstü</p>
+        </div>
+      </div>
+      <div class="row">
+        <button id="connectBtn" class="btn-primary">LED'e Bağlan</button>
+        <button id="disconnectBtn" class="btn-danger" style="display:none;">Kes</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="control">🎛️ Kontrol</button>
+      <button class="tab-btn" data-tab="effects">✨ Efektler</button>
+      <button class="tab-btn" data-tab="dev">🛠️ Geliştirici</button>
+      <button class="tab-btn" data-tab="protocol">⚙️ Protokol</button>
+    </div>
+
+    <div id="tab-control" class="tab-panel active">
+      <div class="card">
+        <h2>Güç & Renk</h2>
+        <div class="row">
+          <button id="powerOnBtn" class="btn-primary">💡 Aç</button>
+          <button id="powerOffBtn" class="btn-secondary">🌙 Kapat</button>
+          <input type="color" id="colorPicker" value="#00a8ff" />
+          <span id="hexReadout" style="font-family:monospace;font-size:13px;">#00A8FF</span>
+        </div>
+        <div class="grid-4">
+          <button class="preset-color" data-color="#ff0000" style="background:#ff0000;"></button>
+          <button class="preset-color" data-color="#00ff00" style="background:#00ff00;"></button>
+          <button class="preset-color" data-color="#0066ff" style="background:#0066ff;"></button>
+          <button class="preset-color" data-color="#ffffff" style="background:#ffffff;"></button>
+          <button class="preset-color" data-color="#ffff00" style="background:#ffff00;"></button>
+          <button class="preset-color" data-color="#ff00ff" style="background:#ff00ff;"></button>
+          <button class="preset-color" data-color="#00ffff" style="background:#00ffff;"></button>
+          <button class="preset-color" data-color="#ff6600" style="background:#ff6600;"></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Parlaklık</h2>
+        <div class="row" style="flex-wrap:nowrap;">
+          <input type="range" id="brightnessRange" min="1" max="100" value="100" />
+          <span id="brightnessVal" style="min-width:42px;text-align:right;">%100</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-effects" class="tab-panel">
+      <div class="card">
+        <h2>Yazılımsal Efektler</h2>
+        <div class="grid-3">
+          <button class="btn-secondary" data-effect="none">⏹️ Durdur</button>
+          <button class="btn-secondary" data-effect="rainbow">🌈 Gökkuşağı</button>
+          <button class="btn-secondary" data-effect="breathe">💨 Nefes</button>
+          <button class="btn-secondary" data-effect="strobe">⚡ Flaş</button>
+          <button class="btn-secondary" data-effect="police">🚨 Polis</button>
+          <button class="btn-secondary" data-effect="warm">🔥 Ateş</button>
+        </div>
+        <div class="row" style="flex-wrap:nowrap;">
+          <span class="hint" style="min-width:45px;">Hız:</span>
+          <input type="range" id="speedRange" min="60" max="1000" value="300" />
+          <span id="speedVal" class="hint" style="min-width:52px;text-align:right;">300 ms</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Müzik (Mikrofon) Modu</h2>
+        <div class="row">
+          <button id="micStartBtn" class="btn-primary">🎤 Başlat</button>
+          <button id="micStopBtn" class="btn-secondary" style="display:none;">⏹️ Durdur</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Otomatik Kapatma</h2>
+        <div class="row">
+          <input type="number" id="timerMinutes" min="1" max="360" value="15" style="width:90px;" />
+          <span class="hint">dk sonra kapat</span>
+          <button id="startTimerBtn" class="btn-secondary">Başlat</button>
+          <span id="timerStatus" class="hint"></span>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-dev" class="tab-panel">
+      <div class="card">
+        <h2>Ham Hex Gönderici</h2>
+        <div class="row" style="flex-wrap:nowrap;">
+          <input type="text" id="rawHexInput" value="7e 00 05 03 ff 00 00 00 ef" style="font-family:monospace;" />
+          <button id="sendRawBtn" class="btn-primary">Gönder</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Özel Test Butonları</h2>
+        <div class="grid-2">
+          <input type="text" id="customBtnName" placeholder="Buton Adı" />
+          <input type="text" id="customBtnHex" placeholder="Hex Kodu" style="font-family:monospace;" />
+        </div>
+        <button id="addCustomBtn" class="btn-primary">+ Buton Ekle</button>
+        <div id="customButtonsContainer" class="custom-btn-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h2>BLE Log</h2>
+          <button id="clearLogBtn" class="btn-secondary" style="padding:4px 10px;font-size:11px;">Temizle</button>
+        </div>
+        <div id="logConsole" class="console"></div>
+      </div>
+    </div>
+
+    <div id="tab-protocol" class="tab-panel">
+      <div class="card">
+        <h2>IOTBT99E Ayarları</h2>
+        <p class="hint">Tarama filtresizdir (<b>acceptAllDevices: true</b>). Varsayılan UUID değerleri <b>IOTBT99E</b> için ayarlıdır.</p>
+        <div class="grid-2">
+          <div>
+            <label class="hint">Protokol</label>
+            <select id="protocolSelect">
+              <option value="elk" selected>ELK-BLEDOM (7e 00 05 03 ...)</option>
+              <option value="triones">Triones / Magic (56 RR GG BB ...)</option>
+            </select>
+          </div>
+          <div>
+            <label class="hint">Service UUID</label>
+            <input type="text" id="serviceUuidInput" value="0000ffff-0000-1000-8000-00805f9b34fb" />
+          </div>
+          <div>
+            <label class="hint">Write Characteristic UUID</label>
+            <input type="text" id="charUuidInput" value="0000ff01-0000-1000-8000-00805f9b34fb" />
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button id="saveUuidBtn" class="btn-primary" style="width:100%;">Kaydet</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_SERVICE = '0000ffff-0000-1000-8000-00805f9b34fb';
+    const DEFAULT_CHAR = '0000ff01-0000-1000-8000-00805f9b34fb';
+
+    const state = {
+      device: null,
+      characteristic: null,
+      connected: false,
+      color: '#00a8ff',
+      brightness: 100,
+      protocol: localStorage.getItem('led_protocol') || 'elk',
+      serviceUuid: localStorage.getItem('led_service_uuid') || DEFAULT_SERVICE,
+      charUuid: localStorage.getItem('led_char_uuid') || DEFAULT_CHAR,
+      effectTimer: null,
+      micActive: false,
+      micStream: null,
+      micRaf: null,
+      powerOffTimer: null,
+      customButtons: JSON.parse(localStorage.getItem('led_custom_buttons') || 'null') || [
+        { name: 'ELK Kırmızı', hex: '7e 00 05 03 ff 00 00 00 ef' },
+        { name: 'ELK Yeşil', hex: '7e 00 05 03 00 ff 00 00 ef' },
+        { name: 'Triones Kırmızı', hex: '56 ff 00 00 00 f0 aa' },
+        { name: 'Triones Mavi', hex: '56 00 00 ff 00 f0 aa' }
+      ]
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function log(msg, type = '') {
+      const box = $('logConsole');
+      const time = new Date().toLocaleTimeString('tr-TR');
+      const div = document.createElement('div');
+      if (type) div.className = 'log-' + type;
+      div.textContent = `[${time}] ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      return {
+        r: parseInt(clean.substring(0, 2), 16),
+        g: parseInt(clean.substring(2, 4), 16),
+        b: parseInt(clean.substring(4, 6), 16)
+      };
+    }
+
+    function updatePreview(hex, bright = state.brightness) {
+      const strip = $('ledStrip');
+      strip.style.background = hex;
+      strip.style.boxShadow = `0 0 ${Math.round(bright / 4)}px ${hex}`;
+      strip.style.opacity = Math.max(0.12, bright / 100);
+      $('previewMetaText').textContent = `${hex.toUpperCase()} • %${bright}`;
+      $('hexReadout').textContent = hex.toUpperCase();
+    }
+
+    function parseHexString(str) {
+      return new Uint8Array(str.trim().split(/\s+/).filter(Boolean).map(h => parseInt(h, 16)));
+    }
+
+    async function sendBytes(bytes) {
+      const hexStr = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' ');
+      if (!state.connected || !state.characteristic) {
+        log(`(Demo) Bağlı değil: ${hexStr}`, 'info');
+        return;
+      }
+      try {
+        if (state.characteristic.properties.writeWithoutResponse) {
+          await state.characteristic.writeValueWithoutResponse(bytes);
+        } else {
+          await state.characteristic.writeValue(bytes);
+        }
+        log(`→ ${hexStr}`, 'ok');
+      } catch (err) {
+        log(`Yazma hatası: ${err.message}`, 'err');
+      }
+    }
+
+    async function sendColor(hex) {
+      state.color = hex;
+      updatePreview(hex, state.brightness);
+      const { r, g, b } = hexToRgb(hex);
+      const scale = state.brightness / 100;
+      const sr = Math.round(r * scale);
+      const sg = Math.round(g * scale);
+      const sb = Math.round(b * scale);
+
+      if (state.protocol === 'triones') {
+        await sendBytes(new Uint8Array([0x56, sr, sg, sb, 0x00, 0xf0, 0xaa]));
+      } else {
+        await sendBytes(new Uint8Array([0x7e, 0x00, 0x05, 0x03, sr, sg, sb, 0x00, 0xef]));
+      }
+    }
+
+    async function sendPower(on) {
+      if (state.protocol === 'triones') {
+        await sendBytes(new Uint8Array(on ? [0xcc, 0x23, 0x33] : [0xcc, 0x24, 0x33]));
+      } else {
+        await sendBytes(new Uint8Array(on
+          ? [0x7e, 0x00, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0xef]
+          : [0x7e, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0xef]
+        ));
+      }
+      updatePreview(on ? state.color : '#111827', on ? state.brightness : 12);
+    }
+
+    async function connectBLE() {
+      if (!navigator.bluetooth) {
+        log('Bu tarayıcı Web Bluetooth desteklemiyor. Google Chrome kullan.', 'err');
+        return;
+      }
+      const svc = state.serviceUuid.trim().toLowerCase();
+      const chr = state.charUuid.trim().toLowerCase();
+
+      try {
+        log('BLE taraması başlatılıyor...', 'info');
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [svc, '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb']
+        });
+
+        state.device = device;
+        device.addEventListener('gattserverdisconnected', () => {
+          state.connected = false;
+          state.characteristic = null;
+          $('statusBadge').classList.remove('connected');
+          $('statusText').textContent = 'BAĞLANTI KESİLDİ';
+          $('connectBtn').style.display = 'inline-block';
+          $('disconnectBtn').style.display = 'none';
+          log('Bağlantı kesildi.', 'err');
+        });
+
+        log(`Bağlanılıyor: ${device.name || 'İsimsiz'}...`, 'info');
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(svc);
+        const characteristic = await service.getCharacteristic(chr);
+
+        state.characteristic = characteristic;
+        state.connected = true;
+
+        $('statusBadge').classList.add('connected');
+        $('statusText').textContent = `BAĞLANDI: ${device.name || 'IOTBT99E'}`;
+        $('connectBtn').style.display = 'none';
+        $('disconnectBtn').style.display = 'inline-block';
+        log(`Bağlandı! (${svc} / ${chr})`, 'ok');
+      } catch (err) {
+        log(`Hata: ${err.message}`, 'err');
+      }
+    }
+
+    function stopEffect() {
+      if (state.effectTimer) { clearInterval(state.effectTimer); state.effectTimer = null; }
+    }
+
+    function startEffect(name) {
+      stopEffect();
+      if (name === 'none') return;
+      const speed = parseInt($('speedRange').value, 10);
+      let step = 0;
+
+      const hslToHex = (h, s, l) => {
+        s /= 100; l /= 100;
+        const a = s * Math.min(l, 1 - l);
+        const f = n => {
+          const k = (n + h / 30) % 12;
+          const c = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+          return Math.round(255 * c).toString(16).padStart(2, '0');
+        };
+        return `#${f(0)}${f(8)}${f(4)}`;
+      };
+
+      state.effectTimer = setInterval(() => {
+        if (name === 'rainbow') sendColor(hslToHex((step * 15) % 360, 100, 50));
+        else if (name === 'breathe') {
+          const level = 15 + Math.round((Math.sin(step * 0.25) * 0.5 + 0.5) * 85);
+          state.brightness = level;
+          $('brightnessRange').value = level;
+          $('brightnessVal').textContent = `%${level}`;
+          sendColor(state.color);
+        } else if (name === 'strobe') sendColor(step % 2 === 0 ? state.color : '#000000');
+        else if (name === 'police') sendColor(step % 2 === 0 ? '#ff0000' : '#0033ff');
+        else if (name === 'warm') sendColor(['#ff3300', '#ff6600', '#ff9900', '#cc2200'][step % 4]);
+        step++;
+      }, speed);
+    }
+
+    function renderCustomButtons() {
+      const box = $('customButtonsContainer');
+      box.innerHTML = '';
+      state.customButtons.forEach((btn, idx) => {
+        const div = document.createElement('div');
+        div.className = 'custom-item';
+        div.innerHTML = `
+          <div class="custom-item-info">
+            <strong>${btn.name}</strong>
+            <span>${btn.hex.slice(0, 18)}...</span>
+          </div>
+          <button class="del-btn">✕</button>
+        `;
+        div.querySelector('.custom-item-info').addEventListener('click', () => sendBytes(parseHexString(btn.hex)));
+        div.querySelector('.del-btn').addEventListener('click', () => {
+          state.customButtons.splice(idx, 1);
+          localStorage.setItem('led_custom_buttons', JSON.stringify(state.customButtons));
+          renderCustomButtons();
+        });
+        box.appendChild(div);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    $('connectBtn').addEventListener('click', connectBLE);
+    $('disconnectBtn').addEventListener('click', () => state.device?.gatt.connected && state.device.gatt.disconnect());
+    $('powerOnBtn').addEventListener('click', () => sendPower(true));
+    $('powerOffBtn').addEventListener('click', () => { stopEffect(); sendPower(false); });
+
+    $('colorPicker').addEventListener('input', (e) => sendColor(e.target.value));
+    document.querySelectorAll('.preset-color').forEach(btn => {
+      btn.addEventListener('click', () => { $('colorPicker').value = btn.dataset.color; sendColor(btn.dataset.color); });
+    });
+
+    $('brightnessRange').addEventListener('input', (e) => {
+      state.brightness = parseInt(e.target.value, 10);
+      $('brightnessVal').textContent = `%${state.brightness}`;
+      sendColor(state.color);
+    });
+
+    document.querySelectorAll('[data-effect]').forEach(btn => btn.addEventListener('click', () => startEffect(btn.dataset.effect)));
+    $('speedRange').addEventListener('input', (e) => $('speedVal').textContent = `${e.target.value} ms`);
+
+    $('micStartBtn').addEventListener('click', async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.micStream = stream;
+        state.micActive = true;
+        const ctx = new AudioContext();
+        const analyser = ctx.createAnalyser();
+        ctx.createMediaStreamSource(stream).connect(analyser);
+        analyser.fftSize = 64;
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        $('micStartBtn').style.display = 'none';
+        $('micStopBtn').style.display = 'inline-block';
+
+        const loop = () => {
+          if (!state.micActive) return;
+          analyser.getByteFrequencyData(data);
+          const avg = data.reduce((a, b) => a + b, 0) / data.length;
+          state.brightness = Math.min(100, Math.max(10, Math.round((avg / 140) * 100)));
+          updatePreview(state.color, state.brightness);
+          state.micRaf = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (err) {
+        log(`Mikrofon hatası: ${err.message}`, 'err');
+      }
+    });
+
+    $('micStopBtn').addEventListener('click', () => {
+      state.micActive = false;
+      if (state.micRaf) cancelAnimationFrame(state.micRaf);
+      if (state.micStream) state.micStream.getTracks().forEach(t => t.stop());
+      $('micStartBtn').style.display = 'inline-block';
+      $('micStopBtn').style.display = 'none';
+    });
+
+    $('startTimerBtn').addEventListener('click', () => {
+      if (state.powerOffTimer) clearTimeout(state.powerOffTimer);
+      const mins = parseInt($('timerMinutes').value, 10) || 15;
+      $('timerStatus').textContent = `${mins} dk sonra kapanacak.`;
+      state.powerOffTimer = setTimeout(() => { stopEffect(); sendPower(false); $('timerStatus').textContent = 'Tamamlandı.'; }, mins * 60000);
+    });
+
+    $('sendRawBtn').addEventListener('click', () => sendBytes(parseHexString($('rawHexInput').value)));
+
+    $('addCustomBtn').addEventListener('click', () => {
+      const name = $('customBtnName').value.trim();
+      const hex = $('customBtnHex').value.trim();
+      if (!name || !hex) return;
+      state.customButtons.push({ name, hex });
+      localStorage.setItem('led_custom_buttons', JSON.stringify(state.customButtons));
+      $('customBtnName').value = '';
+      $('customBtnHex').value = '';
+      renderCustomButtons();
+    });
+
+    $('clearLogBtn').addEventListener('click', () => $('logConsole').innerHTML = '');
+
+    $('protocolSelect').value = state.protocol;
+    $('serviceUuidInput').value = state.serviceUuid;
+    $('charUuidInput').value = state.charUuid;
+
+    $('saveUuidBtn').addEventListener('click', () => {
+      state.protocol = $('protocolSelect').value;
+      state.serviceUuid = $('serviceUuidInput').value.trim();
+      state.charUuid = $('charUuidInput').value.trim();
+      localStorage.setItem('led_protocol', state.protocol);
+      localStorage.setItem('led_service_uuid', state.serviceUuid);
+      localStorage.setItem('led_char_uuid', state.charUuid);
+      log(`Kaydedildi: ${state.serviceUuid}`, 'ok');
+    });
+
+    renderCustomButtons();
+    log('Panel hazır (HTTPS üzerinde Chrome ile bağlan).', 'info');
+  </script>
+</body>
+</html>
